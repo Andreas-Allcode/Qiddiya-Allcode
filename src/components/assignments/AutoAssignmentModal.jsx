@@ -1,71 +1,143 @@
-import React, { useState } from "react";
+
+import React, { useState, useMemo } from "react";
 import { motion } from "framer-motion";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import { Assignment } from "@/api/entities";
-import { X, Zap, CheckCircle, AlertCircle } from "lucide-react";
+import { X, Zap, CheckCircle, XCircle } from "lucide-react";
+import { Assignment, Employee } from "@/api/entities";
+import { useLanguage } from "@/components/LanguageProvider";
+import { useDarkMode } from "@/components/DarkModeProvider";
+import { useTranslations } from "@/components/translations";
 
-export default function AutoAssignmentModal({ employees, rooms, onClose, onComplete }) {
-  const [isProcessing, setIsProcessing] = useState(false);
+export default function AutoAssignmentModal({ employees, rooms, assignments, onClose, onComplete }) {
+  const { language } = useLanguage();
+  const { t } = useTranslations(language);
+  const { isDarkMode } = useDarkMode();
+
+  const [isAssigning, setIsAssigning] = useState(false);
   const [results, setResults] = useState(null);
 
-  const performAutoAssignment = async () => {
-    setIsProcessing(true);
-    
+  // Filter employees to only include those who need housing and don't have active assignments
+  const pendingEmployees = useMemo(() => {
+    const activeEmployeeIds = new Set(
+      assignments
+        .filter(a => a.status === 'active')
+        .map(a => a.employee_id)
+    );
+
+    return employees.filter(emp => 
+      emp.housing_status === 'pending' && 
+      !activeEmployeeIds.has(emp.employee_id)
+    );
+  }, [employees, assignments]);
+
+  const availableRooms = rooms.filter(room => 
+    room.status === 'available' && 
+    room.capacity > 0
+  );
+
+  const runAssignment = async () => {
+    setIsAssigning(true);
+    const assignmentResults = [];
+
     try {
-      // Get pending employees (need housing)
-      const pendingEmployees = employees.filter(emp => emp.housing_status === 'pending');
-      
-      // Get available rooms
-      const availableRooms = rooms.filter(room => 
-        room.status === 'available' && room.current_occupancy < room.capacity
+      // Sort employees by priority score (highest first)
+      const sortedEmployees = [...pendingEmployees].sort((a, b) => 
+        (b.priority_score || 0) - (a.priority_score || 0)
       );
 
-      const assignments = [];
-      const failed = [];
+      // Track room availability during assignment
+      const roomAvailability = new Map();
+      availableRooms.forEach(room => {
+        const currentOccupancy = assignments.filter(a => 
+          a.room_id === room.room_number && a.status === 'active'
+        ).length;
+        roomAvailability.set(room.room_number, room.capacity - currentOccupancy);
+      });
 
-      for (const employee of pendingEmployees) {
-        // Find suitable room based on gender restriction and capacity
-        const suitableRoom = availableRooms.find(room => 
-          (room.gender_restriction === 'mixed' || room.gender_restriction === employee.gender) &&
-          room.current_occupancy < room.capacity
-        );
+      for (const employee of sortedEmployees) {
+        // Find suitable rooms for this employee
+        const suitableRooms = availableRooms.filter(room => {
+          const availableSpots = roomAvailability.get(room.room_number) || 0;
+          const genderMatch = room.gender_restriction === 'mixed' || 
+                            room.gender_restriction === employee.gender;
+          
+          return availableSpots > 0 && genderMatch;
+        });
 
-        if (suitableRoom) {
-          try {
-            const assignmentData = {
-              employee_id: employee.employee_id,
-              room_id: suitableRoom.room_number,
-              assignment_date: new Date().toISOString().split('T')[0],
-              monthly_deduction: suitableRoom.monthly_cost,
-              assignment_type: "automatic",
-              status: "pending",
-              assigned_by: "Auto Assignment System"
-            };
-
-            await Assignment.create(assignmentData);
-            assignments.push({ employee, room: suitableRoom });
+        if (suitableRooms.length > 0) {
+          // Sort by room quality preference and availability
+          const bestRoom = suitableRooms.sort((a, b) => {
+            // Prefer higher quality rooms for higher grade employees
+            const gradeNumber = parseInt(employee.job_grade?.replace('grade_', '') || '1');
+            const preferredQuality = Math.min(Math.ceil(gradeNumber / 3), 3);
             
-            // Update room occupancy (simulate)
-            suitableRoom.current_occupancy += 1;
-            if (suitableRoom.current_occupancy >= suitableRoom.capacity) {
-              const roomIndex = availableRooms.indexOf(suitableRoom);
-              availableRooms.splice(roomIndex, 1);
-            }
+            const qualityScoreA = Math.abs(a.room_quality - preferredQuality);
+            const qualityScoreB = Math.abs(b.room_quality - preferredQuality);
+            
+            return qualityScoreA - qualityScoreB;
+          })[0];
+
+          // Calculate deduction based on room quality
+          let monthlyDeduction = 800;
+          if (bestRoom.room_quality === 2) monthlyDeduction = 1200;
+          if (bestRoom.room_quality === 3) monthlyDeduction = 1800;
+
+          // Use employee's check-in date if available, otherwise use today
+          const assignmentDate = employee.check_in_date || new Date().toISOString().split('T')[0];
+
+          try {
+            await Assignment.create({
+              employee_id: employee.employee_id,
+              room_id: bestRoom.room_number,
+              assignment_date: assignmentDate,
+              move_in_date: assignmentDate,
+              assignment_type: 'automatic',
+              status: 'active',
+              assigned_by: 'Auto Assignment System',
+              monthly_deduction: monthlyDeduction
+            });
+
+            // Update employee status
+            await Employee.update(employee.id, { housing_status: 'assigned' });
+
+            // Update room availability
+            roomAvailability.set(bestRoom.room_number, 
+              (roomAvailability.get(bestRoom.room_number) || 0) - 1
+            );
+
+            assignmentResults.push({
+              employee,
+              room: bestRoom,
+              status: 'success',
+              monthlyDeduction
+            });
+
           } catch (error) {
-            failed.push({ employee, reason: "Assignment creation failed" });
+            console.error('Error creating assignment:', error);
+            assignmentResults.push({
+              employee,
+              room: bestRoom,
+              status: 'failed',
+              error: error.message
+            });
           }
         } else {
-          failed.push({ employee, reason: "No suitable room available" });
+          assignmentResults.push({
+            employee,
+            room: null,
+            status: 'failed',
+            error: t('noSuitableRoom')
+          });
         }
       }
 
-      setResults({ assignments, failed });
+      setResults(assignmentResults);
     } catch (error) {
-      console.error('Auto assignment error:', error);
+      console.error('Error in auto assignment:', error);
     } finally {
-      setIsProcessing(false);
+      setIsAssigning(false);
     }
   };
 
@@ -85,143 +157,127 @@ export default function AutoAssignmentModal({ employees, rooms, onClose, onCompl
         initial={{ scale: 0.9, y: 20 }}
         animate={{ scale: 1, y: 0 }}
         exit={{ scale: 0.9, y: 20 }}
-        className="w-full max-w-2xl max-h-[90vh] overflow-y-auto"
+        className="w-full max-w-4xl max-h-[90vh] overflow-y-auto"
       >
-        <Card className="bg-white border-0 shadow-2xl">
-          <CardHeader className="flex flex-row items-center justify-between p-6 border-b">
-            <CardTitle className="text-xl font-bold text-slate-900 flex items-center gap-2">
-              <Zap className="w-5 h-5 text-purple-500" />
-              Auto Assignment System
-            </CardTitle>
+        <Card className={`${isDarkMode ? 'bg-slate-800 border-slate-700' : 'bg-white'} border-0 shadow-2xl`}>
+          <CardHeader className={`flex flex-row items-center justify-between p-6 ${isDarkMode ? 'border-slate-700' : 'border-gray-200'} border-b`}>
+            <div>
+              <CardTitle className={`text-xl font-bold ${isDarkMode ? 'text-slate-100' : 'text-slate-900'}`}>
+                {t('autoAssignmentModalTitle')}
+              </CardTitle>
+              <p className={`text-sm mt-1 ${isDarkMode ? 'text-slate-400' : 'text-slate-600'}`}>
+                {t('autoAssignmentDescription')}
+              </p>
+            </div>
             <Button variant="ghost" size="icon" onClick={onClose}>
               <X className="w-4 h-4" />
             </Button>
           </CardHeader>
           
           <CardContent className="p-6">
-            {!results && !isProcessing && (
-              <div className="text-center space-y-6">
-                <div className="w-16 h-16 bg-gradient-to-br from-purple-500 to-purple-600 rounded-full flex items-center justify-center mx-auto">
-                  <Zap className="w-8 h-8 text-white" />
-                </div>
-                <div>
-                  <h3 className="text-lg font-semibold text-slate-900 mb-2">
-                    Smart Room Assignment
-                  </h3>
-                  <p className="text-slate-600 mb-6">
-                    Automatically assign rooms to pending employees based on gender restrictions, 
-                    room capacity, and availability.
-                  </p>
-                  <div className="grid grid-cols-2 gap-4 mb-6">
-                    <div className="bg-blue-50 p-4 rounded-lg text-center">
-                      <div className="text-2xl font-bold text-blue-600">
-                        {employees.filter(e => e.housing_status === 'pending').length}
-                      </div>
-                      <div className="text-sm text-blue-600">Pending Employees</div>
-                    </div>
-                    <div className="bg-green-50 p-4 rounded-lg text-center">
-                      <div className="text-2xl font-bold text-green-600">
-                        {rooms.filter(r => r.status === 'available').length}
-                      </div>
-                      <div className="text-sm text-green-600">Available Rooms</div>
-                    </div>
-                  </div>
-                </div>
-                <Button 
-                  onClick={performAutoAssignment}
-                  className="bg-gradient-to-r from-purple-500 to-purple-600 hover:from-purple-600 hover:to-purple-700"
-                  size="lg"
-                >
-                  <Zap className="w-4 h-4 mr-2" />
-                  Start Auto Assignment
-                </Button>
-              </div>
-            )}
-
-            {isProcessing && (
-              <div className="text-center space-y-4">
-                <div className="w-12 h-12 border-4 border-purple-200 border-t-purple-600 rounded-full animate-spin mx-auto"></div>
-                <div>
-                  <h3 className="text-lg font-semibold text-slate-900">Processing Assignments...</h3>
-                  <p className="text-slate-600">Finding optimal room matches for employees</p>
-                </div>
-              </div>
-            )}
-
-            {results && (
+            {!results ? (
               <div className="space-y-6">
-                <div className="text-center">
-                  <div className="w-16 h-16 bg-gradient-to-br from-green-500 to-green-600 rounded-full flex items-center justify-center mx-auto mb-4">
-                    <CheckCircle className="w-8 h-8 text-white" />
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                  <div className={`p-4 rounded-lg ${isDarkMode ? 'bg-slate-700' : 'bg-blue-50'}`}>
+                    <h3 className={`font-semibold mb-2 ${isDarkMode ? 'text-slate-200' : 'text-blue-900'}`}>
+                      {t('pendingEmployeesCount')}
+                    </h3>
+                    <p className={`text-2xl font-bold ${isDarkMode ? 'text-slate-100' : 'text-blue-700'}`}>
+                      {pendingEmployees.length}
+                    </p>
                   </div>
-                  <h3 className="text-lg font-semibold text-slate-900 mb-2">
-                    Assignment Complete!
+                  
+                  <div className={`p-4 rounded-lg ${isDarkMode ? 'bg-slate-700' : 'bg-green-50'}`}>
+                    <h3 className={`font-semibold mb-2 ${isDarkMode ? 'text-slate-200' : 'text-green-900'}`}>
+                      {t('availableRoomsCount')}
+                    </h3>
+                    <p className={`text-2xl font-bold ${isDarkMode ? 'text-slate-100' : 'text-green-700'}`}>
+                      {availableRooms.length}
+                    </p>
+                  </div>
+                </div>
+
+                {pendingEmployees.length === 0 ? (
+                  <div className="text-center py-8">
+                    <p className={`text-lg ${isDarkMode ? 'text-slate-400' : 'text-slate-600'}`}>
+                      {t('noPendingEmployees')}
+                    </p>
+                  </div>
+                ) : availableRooms.length === 0 ? (
+                  <div className="text-center py-8">
+                    <p className={`text-lg ${isDarkMode ? 'text-slate-400' : 'text-slate-600'}`}>
+                      {t('noAvailableRooms')}
+                    </p>
+                  </div>
+                ) : (
+                  <div className="flex justify-center">
+                    <Button
+                      onClick={runAssignment}
+                      disabled={isAssigning}
+                      className="bg-gradient-to-r from-purple-500 to-purple-600 hover:from-purple-600 hover:to-purple-700"
+                    >
+                      <Zap className="w-4 h-4 mr-2" />
+                      {isAssigning ? t('assigning') : t('runAlgorithm')}
+                    </Button>
+                  </div>
+                )}
+              </div>
+            ) : (
+              <div className="space-y-6">
+                <div className="flex items-center justify-between">
+                  <h3 className={`text-lg font-semibold ${isDarkMode ? 'text-slate-100' : 'text-slate-900'}`}>
+                    {t('assignmentResults')}
                   </h3>
-                </div>
-
-                <div className="grid grid-cols-2 gap-4">
-                  <div className="bg-green-50 p-4 rounded-lg text-center">
-                    <div className="text-2xl font-bold text-green-600">
-                      {results.assignments.length}
-                    </div>
-                    <div className="text-sm text-green-600">Successful Assignments</div>
-                  </div>
-                  <div className="bg-orange-50 p-4 rounded-lg text-center">
-                    <div className="text-2xl font-bold text-orange-600">
-                      {results.failed.length}
-                    </div>
-                    <div className="text-sm text-orange-600">Failed Assignments</div>
+                  <div className="flex gap-4">
+                    <Badge className="bg-green-100 text-green-700">
+                      {t('success')}: {results.filter(r => r.status === 'success').length}
+                    </Badge>
+                    <Badge className="bg-red-100 text-red-700">
+                      {t('failed')}: {results.filter(r => r.status === 'failed').length}
+                    </Badge>
                   </div>
                 </div>
 
-                {results.assignments.length > 0 && (
-                  <div>
-                    <h4 className="font-semibold text-slate-900 mb-3 flex items-center gap-2">
-                      <CheckCircle className="w-4 h-4 text-green-500" />
-                      Successful Assignments
-                    </h4>
-                    <div className="space-y-2 max-h-40 overflow-y-auto">
-                      {results.assignments.map(({ employee, room }, index) => (
-                        <div key={index} className="flex items-center justify-between p-3 bg-green-50 rounded-lg">
+                <div className="max-h-96 overflow-y-auto space-y-3">
+                  {results.map((result, index) => (
+                    <div
+                      key={index}
+                      className={`p-4 rounded-lg border ${
+                        result.status === 'success'
+                          ? (isDarkMode ? 'bg-green-900/20 border-green-700' : 'bg-green-50 border-green-200')
+                          : (isDarkMode ? 'bg-red-900/20 border-red-700' : 'bg-red-50 border-red-200')
+                      }`}
+                    >
+                      <div className="flex items-center justify-between">
+                        <div className="flex items-center gap-3">
+                          {result.status === 'success' ? (
+                            <CheckCircle className="w-5 h-5 text-green-600" />
+                          ) : (
+                            <XCircle className="w-5 h-5 text-red-600" />
+                          )}
                           <div>
-                            <div className="font-medium text-sm">{employee.full_name}</div>
-                            <div className="text-xs text-slate-600">{employee.employee_id}</div>
-                          </div>
-                          <Badge className="bg-green-100 text-green-700">
-                            Room {room.room_number}
-                          </Badge>
-                        </div>
-                      ))}
-                    </div>
-                  </div>
-                )}
-
-                {results.failed.length > 0 && (
-                  <div>
-                    <h4 className="font-semibold text-slate-900 mb-3 flex items-center gap-2">
-                      <AlertCircle className="w-4 h-4 text-orange-500" />
-                      Failed Assignments
-                    </h4>
-                    <div className="space-y-2 max-h-40 overflow-y-auto">
-                      {results.failed.map(({ employee, reason }, index) => (
-                        <div key={index} className="flex items-center justify-between p-3 bg-orange-50 rounded-lg">
-                          <div>
-                            <div className="font-medium text-sm">{employee.full_name}</div>
-                            <div className="text-xs text-slate-600">{reason}</div>
+                            <p className={`font-medium ${isDarkMode ? 'text-slate-200' : 'text-slate-900'}`}>
+                              {result.employee.full_name} ({result.employee.employee_id})
+                            </p>
+                            {result.status === 'success' ? (
+                              <p className={`text-sm ${isDarkMode ? 'text-slate-400' : 'text-slate-600'}`}>
+                                {t('assignedOn')} {t('room')} {result.room.room_number} - {result.monthlyDeduction} {t('sar')}/month
+                              </p>
+                            ) : (
+                              <p className={`text-sm ${isDarkMode ? 'text-red-400' : 'text-red-600'}`}>
+                                {result.error}
+                              </p>
+                            )}
                           </div>
                         </div>
-                      ))}
+                      </div>
                     </div>
-                  </div>
-                )}
+                  ))}
+                </div>
 
-                <div className="flex justify-end gap-3">
-                  <Button variant="outline" onClick={onClose}>
-                    Close
-                  </Button>
-                  <Button onClick={handleComplete} className="bg-gradient-to-r from-blue-500 to-blue-600">
-                    <CheckCircle className="w-4 h-4 mr-2" />
-                    Complete & Refresh
+                <div className="flex justify-end">
+                  <Button onClick={handleComplete} className="bg-green-600 hover:bg-green-700">
+                    {t('completed')}
                   </Button>
                 </div>
               </div>

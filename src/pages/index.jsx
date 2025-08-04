@@ -12,6 +12,26 @@ import Maintenance from "./Maintenance";
 
 import Deductions from "./Deductions";
 
+import Settings from "./Settings";
+
+import welcome from "./welcome";
+
+import dashboard from "./dashboard";
+
+import Meals from "./Meals";
+
+import Transportation from "./Transportation";
+
+import Announcements from "./Announcements";
+
+import Housing from "./Housing";
+
+import announcements from "./announcements";
+
+import TransferRequests from "./TransferRequests";
+
+import UserActivity from "./UserActivity";
+
 import { BrowserRouter as Router, Route, Routes, useLocation } from 'react-router-dom';
 
 const PAGES = {
@@ -27,6 +47,26 @@ const PAGES = {
     Maintenance: Maintenance,
     
     Deductions: Deductions,
+    
+    Settings: Settings,
+    
+    welcome: welcome,
+    
+    dashboard: dashboard,
+    
+    Meals: Meals,
+    
+    Transportation: Transportation,
+    
+    Announcements: Announcements,
+    
+    Housing: Housing,
+    
+    announcements: announcements,
+    
+    TransferRequests: TransferRequests,
+    
+    UserActivity: UserActivity,
     
 }
 
@@ -66,6 +106,26 @@ function PagesContent() {
                 <Route path="/Maintenance" element={<Maintenance />} />
                 
                 <Route path="/Deductions" element={<Deductions />} />
+                
+                <Route path="/Settings" element={<Settings />} />
+                
+                <Route path="/welcome" element={<welcome />} />
+                
+                <Route path="/dashboard" element={<dashboard />} />
+                
+                <Route path="/Meals" element={<Meals />} />
+                
+                <Route path="/Transportation" element={<Transportation />} />
+                
+                <Route path="/Announcements" element={<Announcements />} />
+                
+                <Route path="/Housing" element={<Housing />} />
+                
+                <Route path="/announcements" element={<announcements />} />
+                
+                <Route path="/TransferRequests" element={<TransferRequests />} />
+                
+                <Route path="/UserActivity" element={<UserActivity />} />
                 
             </Routes>
         </Layout>

@@ -1,3 +1,4 @@
+
 import React, { useState, useEffect } from "react";
 import { Room, Employee, Assignment, MaintenanceRequest } from "@/api/entities";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -24,8 +25,12 @@ import StatsGrid from "../components/dashboard/StatsGrid";
 import OccupancyChart from "../components/dashboard/OccupancyChart";
 import RecentActivity from "../components/dashboard/RecentActivity";
 import QuickActions from "../components/dashboard/QuickActions";
+import { useLanguage } from "@/components/LanguageProvider";
+import { useTranslations } from "@/components/translations";
 
 export default function Dashboard() {
+  const { language } = useLanguage();
+  const { t } = useTranslations(language);
   const [stats, setStats] = useState({
     totalRooms: 0,
     availableRooms: 0,
@@ -39,7 +44,7 @@ export default function Dashboard() {
 
   useEffect(() => {
     loadDashboardData();
-  }, []);
+  }, []); 
 
   const loadDashboardData = async () => {
     try {
@@ -64,19 +69,18 @@ export default function Dashboard() {
         occupancyRate: Math.round(occupancyRate)
       });
 
-      // Combine recent activities
       const activities = [
         ...assignments.map(a => ({
           id: a.id,
           type: 'assignment',
-          description: `Room assigned to employee`,
+          description: t('newAssignment'),
           time: a.created_date,
           status: a.status
         })),
         ...requests.map(r => ({
           id: r.id,
           type: 'maintenance',
-          description: r.request_title,
+          description: `${t('newMaintenanceRequest')}${r.request_title}`,
           time: r.created_date,
           status: r.status
         }))
@@ -91,21 +95,20 @@ export default function Dashboard() {
   };
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-slate-50 to-blue-50 p-6">
-      <div className="max-w-7xl mx-auto space-y-8">
-        {/* Header */}
+    <div className="min-h-screen bg-gradient-to-br from-emerald-50 to-green-50 p-4 md:p-6 w-full">
+      <div className="max-w-7xl mx-auto space-y-8 w-full">
         <motion.div
           initial={{ opacity: 0, y: -20 }}
           animate={{ opacity: 1, y: 0 }}
           className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4"
         >
           <div>
-            <h1 className="text-3xl font-bold text-slate-900 mb-2">Housing Dashboard</h1>
-            <p className="text-slate-600">Comprehensive overview of staff accommodation management</p>
+            <h1 className="text-3xl font-bold text-slate-900 mb-2">{t('housingDashboard')}</h1>
+            <p className="text-slate-600">{t('comprehensiveOverview')}</p>
           </div>
           <div className="flex items-center gap-2 text-sm text-slate-500">
             <Calendar className="w-4 h-4" />
-            <span>{new Date().toLocaleDateString('en-SA', { 
+            <span>{new Date().toLocaleDateString(language === 'ar' ? 'ar-SA' : 'en-US', { 
               weekday: 'long', 
               year: 'numeric', 
               month: 'long', 
@@ -114,51 +117,46 @@ export default function Dashboard() {
           </div>
         </motion.div>
 
-        {/* Stats Grid */}
         <StatsGrid stats={stats} isLoading={isLoading} />
 
-        {/* Main Content Grid */}
-        <div className="grid lg:grid-cols-3 gap-8">
-          {/* Left Column - Charts */}
-          <div className="lg:col-span-2 space-y-8">
+        <div className="grid lg:grid-cols-3 gap-8 w-full">
+          <div className="lg:col-span-2 space-y-8 w-full">
             <OccupancyChart stats={stats} isLoading={isLoading} />
             <RecentActivity activities={recentActivities} isLoading={isLoading} />
           </div>
 
-          {/* Right Column - Quick Actions */}
-          <div className="space-y-8">
+          <div className="space-y-8 w-full">
             <QuickActions />
             
-            {/* System Health */}
             <motion.div
               initial={{ opacity: 0, x: 20 }}
               animate={{ opacity: 1, x: 0 }}
               transition={{ delay: 0.4 }}
             >
-              <Card className="bg-white/80 backdrop-blur-sm border-0 shadow-xl">
+              <Card className="bg-white/90 backdrop-blur-sm border-0 shadow-xl">
                 <CardHeader>
                   <CardTitle className="flex items-center gap-2 text-slate-900">
                     <TrendingUp className="w-5 h-5 text-green-500" />
-                    System Health
+                    {t('systemHealth')}
                   </CardTitle>
                 </CardHeader>
                 <CardContent className="space-y-4">
                   <div className="flex items-center justify-between">
-                    <span className="text-sm text-slate-600">Room Utilization</span>
+                    <span className="text-sm text-slate-600">{t('roomUtilization')}</span>
                     <Badge className="bg-green-100 text-green-700 border-green-200">
-                      {stats.occupancyRate}% Optimal
+                      {stats.occupancyRate}% {t('optimal')}
                     </Badge>
                   </div>
                   <div className="flex items-center justify-between">
-                    <span className="text-sm text-slate-600">Assignment Queue</span>
-                    <Badge className="bg-blue-100 text-blue-700 border-blue-200">
-                      {stats.totalEmployees - stats.assignedEmployees} Pending
+                    <span className="text-sm text-slate-600">{t('assignmentQueue')}</span>
+                    <Badge className="bg-emerald-100 text-emerald-700 border-emerald-200">
+                      {stats.totalEmployees - stats.assignedEmployees} {t('pending')}
                     </Badge>
                   </div>
                   <div className="flex items-center justify-between">
-                    <span className="text-sm text-slate-600">Maintenance Status</span>
-                    <Badge className={stats.pendingRequests > 5 ? "bg-orange-100 text-orange-700 border-orange-200" : "bg-green-100 text-green-700 border-green-200"}>
-                      {stats.pendingRequests > 5 ? 'Attention' : 'Good'}
+                    <span className="text-sm text-slate-600">{t('maintenanceStatus')}</span>
+                    <Badge className={stats.pendingRequests > 5 ? "bg-amber-100 text-amber-700 border-amber-200" : "bg-green-100 text-green-700 border-green-200"}>
+                      {stats.pendingRequests > 5 ? t('attention') : t('good')}
                     </Badge>
                   </div>
                 </CardContent>

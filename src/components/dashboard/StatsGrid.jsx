@@ -1,22 +1,26 @@
+
 import React from "react";
 import { motion } from "framer-motion";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Building2, Users, UserCheck, Wrench, Home, TrendingUp } from "lucide-react";
 import { Skeleton } from "@/components/ui/skeleton";
+import { useLanguage } from "@/components/LanguageProvider";
+import { useDarkMode } from "@/components/DarkModeProvider";
+import { useTranslations } from "@/components/translations";
 
-const StatCard = ({ title, value, icon: Icon, gradient, trend, delay = 0 }) => (
+const StatCard = ({ title, value, icon: Icon, gradient, trend, delay = 0, isDarkMode }) => (
   <motion.div
     initial={{ opacity: 0, y: 20 }}
     animate={{ opacity: 1, y: 0 }}
     transition={{ delay }}
   >
-    <Card className="relative overflow-hidden bg-white/80 backdrop-blur-sm border-0 shadow-xl hover:shadow-2xl transition-all duration-300">
-      <div className={`absolute top-0 right-0 w-32 h-32 transform translate-x-8 -translate-y-8 ${gradient} rounded-full opacity-10`} />
+    <Card className={`${isDarkMode ? 'bg-slate-800/90 border-slate-700' : 'bg-white/90 border-0'} relative overflow-hidden backdrop-blur-sm shadow-xl hover:shadow-2xl transition-all duration-300`}>
+      <div className={`absolute top-0 end-0 w-32 h-32 transform translate-x-8 rtl:-translate-x-8 -translate-y-8 ${gradient} rounded-full opacity-10`} />
       <CardHeader className="p-6">
         <div className="flex justify-between items-start">
           <div>
-            <p className="text-sm font-semibold text-slate-600 uppercase tracking-wide">{title}</p>
-            <CardTitle className="text-3xl font-bold mt-2 text-slate-900">
+            <p className={`text-sm font-semibold ${isDarkMode ? 'text-slate-400' : 'text-slate-600'} uppercase tracking-wide`}>{title}</p>
+            <CardTitle className={`text-3xl font-bold mt-2 ${isDarkMode ? 'text-slate-100' : 'text-slate-900'}`}>
               {value}
             </CardTitle>
           </div>
@@ -26,7 +30,7 @@ const StatCard = ({ title, value, icon: Icon, gradient, trend, delay = 0 }) => (
         </div>
         {trend && (
           <div className="flex items-center mt-4 text-sm">
-            <TrendingUp className="w-4 h-4 mr-1 text-green-500" />
+            <TrendingUp className="w-4 h-4 me-1 text-green-500" />
             <span className="text-green-600 font-semibold">{trend}</span>
           </div>
         )}
@@ -36,6 +40,10 @@ const StatCard = ({ title, value, icon: Icon, gradient, trend, delay = 0 }) => (
 );
 
 export default function StatsGrid({ stats, isLoading }) {
+  const { language } = useLanguage();
+  const { t } = useTranslations(language);
+  const { isDarkMode } = useDarkMode();
+
   if (isLoading) {
     return (
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
@@ -52,36 +60,40 @@ export default function StatsGrid({ stats, isLoading }) {
   return (
     <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
       <StatCard
-        title="Total Rooms"
+        title={t('totalRooms')}
         value={stats.totalRooms}
         icon={Building2}
-        gradient="bg-blue-500"
-        trend="1000 capacity"
+        gradient="bg-green-500"
+        trend={`${stats.totalRooms * 2} ${t('capacity')}`}
         delay={0.1}
+        isDarkMode={isDarkMode}
       />
       <StatCard
-        title="Available Rooms"
+        title={t('availableRooms')}
         value={stats.availableRooms}
         icon={Home}
-        gradient="bg-green-500"
-        trend={`${Math.round((stats.availableRooms / stats.totalRooms) * 100) || 0}% available`}
+        gradient="bg-emerald-500"
+        trend={`${Math.round((stats.availableRooms / stats.totalRooms) * 100) || 0}% ${t('available')}`}
         delay={0.2}
+        isDarkMode={isDarkMode}
       />
       <StatCard
-        title="Assigned Staff"
+        title={t('assignedStaff')}
         value={stats.assignedEmployees}
         icon={UserCheck}
-        gradient="bg-purple-500"
-        trend={`${stats.totalEmployees - stats.assignedEmployees} pending`}
+        gradient="bg-green-600"
+        trend={`${stats.totalEmployees - stats.assignedEmployees} ${t('pending')}`}
         delay={0.3}
+        isDarkMode={isDarkMode}
       />
       <StatCard
-        title="Maintenance Requests"
+        title={t('maintenanceRequests')}
         value={stats.pendingRequests}
         icon={Wrench}
-        gradient="bg-orange-500"
-        trend={stats.pendingRequests > 5 ? "High volume" : "Normal"}
+        gradient="bg-amber-500"
+        trend={stats.pendingRequests > 5 ? t('highVolume') : t('normal')}
         delay={0.4}
+        isDarkMode={isDarkMode}
       />
     </div>
   );

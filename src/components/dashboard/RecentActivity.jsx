@@ -1,16 +1,21 @@
+
 import React from "react";
 import { motion } from "framer-motion";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
-import { UserCheck, Wrench, Clock, CheckCircle, AlertCircle } from "lucide-react";
+import { UserCheck, Wrench, Clock } from "lucide-react";
 import { formatDistanceToNow } from "date-fns";
+import { arSA, enUS } from "date-fns/locale";
 import { Skeleton } from "@/components/ui/skeleton";
+import { useLanguage } from "@/components/LanguageProvider";
+import { useDarkMode } from "@/components/DarkModeProvider";
+import { useTranslations } from "@/components/translations";
 
-const ActivityItem = ({ activity, index }) => {
+const ActivityItem = ({ activity, index, locale, t, isDarkMode }) => {
   const getIcon = (type) => {
     switch (type) {
       case 'assignment':
-        return <UserCheck className="w-4 h-4 text-blue-500" />;
+        return <UserCheck className="w-4 h-4 text-red-500" />;
       case 'maintenance':
         return <Wrench className="w-4 h-4 text-orange-500" />;
       default:
@@ -19,16 +24,26 @@ const ActivityItem = ({ activity, index }) => {
   };
 
   const getStatusBadge = (status) => {
-    const statusConfig = {
-      'active': { className: 'bg-green-100 text-green-700 border-green-200', label: 'Active' },
-      'pending': { className: 'bg-yellow-100 text-yellow-700 border-yellow-200', label: 'Pending' },
-      'submitted': { className: 'bg-blue-100 text-blue-700 border-blue-200', label: 'Submitted' },
-      'in_progress': { className: 'bg-purple-100 text-purple-700 border-purple-200', label: 'In Progress' },
-      'completed': { className: 'bg-green-100 text-green-700 border-green-200', label: 'Completed' },
+    const statusConfigLight = {
+      'active': { className: 'bg-red-100 text-red-700 border-red-200' },
+      'pending': { className: 'bg-yellow-100 text-yellow-700 border-yellow-200' },
+      'submitted': { className: 'bg-orange-100 text-orange-700 border-orange-200' },
+      'in_progress': { className: 'bg-purple-100 text-purple-700 border-purple-200' },
+      'completed': { className: 'bg-green-100 text-green-700 border-green-200' },
+    };
+    
+    const statusConfigDark = {
+        'active': { className: 'bg-red-900 text-red-200' },
+        'pending': { className: 'bg-yellow-900 text-yellow-200' },
+        'submitted': { className: 'bg-orange-900 text-orange-200' },
+        'in_progress': { className: 'bg-purple-900 text-purple-200' },
+        'completed': { className: 'bg-green-900 text-green-200' },
     };
 
-    const config = statusConfig[status] || statusConfig.pending;
-    return <Badge className={config.className}>{config.label}</Badge>;
+    const config = isDarkMode 
+      ? (statusConfigDark[status] || statusConfigDark.pending)
+      : (statusConfigLight[status] || statusConfigLight.pending);
+    return <Badge className={config.className}>{t(status)}</Badge>;
   };
 
   return (
@@ -36,15 +51,15 @@ const ActivityItem = ({ activity, index }) => {
       initial={{ opacity: 0, x: -10 }}
       animate={{ opacity: 1, x: 0 }}
       transition={{ delay: index * 0.1 }}
-      className="flex items-center gap-4 p-4 bg-slate-50 rounded-lg hover:bg-slate-100 transition-colors duration-200"
+      className={`flex items-center gap-4 p-4 rounded-lg transition-colors duration-200 ${isDarkMode ? 'bg-slate-800 hover:bg-slate-700' : 'bg-slate-50 hover:bg-slate-100'}`}
     >
-      <div className="p-2 bg-white rounded-lg shadow-sm">
+      <div className={`p-2 rounded-lg shadow-sm ${isDarkMode ? 'bg-slate-700' : 'bg-white'}`}>
         {getIcon(activity.type)}
       </div>
       <div className="flex-1 min-w-0">
-        <p className="font-medium text-slate-900 truncate">{activity.description}</p>
-        <p className="text-sm text-slate-500">
-          {formatDistanceToNow(new Date(activity.time), { addSuffix: true })}
+        <p className={`font-medium truncate ${isDarkMode ? 'text-slate-100' : 'text-slate-900'}`}>{activity.description}</p>
+        <p className={`text-sm ${isDarkMode ? 'text-slate-400' : 'text-slate-500'}`}>
+          {formatDistanceToNow(new Date(activity.time), { addSuffix: true, locale })}
         </p>
       </div>
       {getStatusBadge(activity.status)}
@@ -53,11 +68,16 @@ const ActivityItem = ({ activity, index }) => {
 };
 
 export default function RecentActivity({ activities, isLoading }) {
+  const { language } = useLanguage();
+  const { t } = useTranslations(language);
+  const { isDarkMode } = useDarkMode();
+  const locale = language === 'ar' ? arSA : enUS;
+
   if (isLoading) {
     return (
       <Card className="bg-white/80 backdrop-blur-sm border-0 shadow-xl">
         <CardHeader>
-          <CardTitle>Recent Activity</CardTitle>
+          <CardTitle>{t('recentActivity')}</CardTitle>
         </CardHeader>
         <CardContent className="space-y-4">
           {Array(5).fill(0).map((_, i) => (
@@ -81,24 +101,24 @@ export default function RecentActivity({ activities, isLoading }) {
       animate={{ opacity: 1, x: 0 }}
       transition={{ delay: 0.3 }}
     >
-      <Card className="bg-white/80 backdrop-blur-sm border-0 shadow-xl">
+      <Card className={`${isDarkMode ? 'bg-slate-800/80 border-slate-700' : 'bg-white/80 border-0'} backdrop-blur-sm shadow-xl`}>
         <CardHeader>
-          <CardTitle className="flex items-center gap-2 text-slate-900">
+          <CardTitle className={`flex items-center gap-2 ${isDarkMode ? 'text-slate-100' : 'text-slate-900'}`}>
             <Clock className="w-5 h-5 text-slate-600" />
-            Recent Activity
+            {t('recentActivity')}
           </CardTitle>
         </CardHeader>
         <CardContent>
           {activities.length > 0 ? (
             <div className="space-y-3">
               {activities.map((activity, index) => (
-                <ActivityItem key={activity.id} activity={activity} index={index} />
+                <ActivityItem key={activity.id} activity={activity} index={index} locale={locale} t={t} isDarkMode={isDarkMode} />
               ))}
             </div>
           ) : (
-            <div className="text-center py-8 text-slate-500">
+            <div className={`text-center py-8 ${isDarkMode ? 'text-slate-400' : 'text-slate-500'}`}>
               <Clock className="w-12 h-12 mx-auto mb-4 opacity-50" />
-              <p>No recent activity to display</p>
+              <p>{t('noRecentActivity')}</p>
             </div>
           )}
         </CardContent>

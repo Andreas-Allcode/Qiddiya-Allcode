@@ -11,6 +11,12 @@ export const MaintenanceRequest = base44.entities.MaintenanceRequest;
 
 export const Deduction = base44.entities.Deduction;
 
+export const Meal = base44.entities.Meal;
+
+export const Transportation = base44.entities.Transportation;
+
+export const TransferRequest = base44.entities.TransferRequest;
+
 
 
 // auth sdk:
