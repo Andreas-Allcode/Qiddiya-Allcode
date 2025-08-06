@@ -259,7 +259,7 @@ export default function Assignments() {
         await Assignment.delete(assignment.id);
         
         // 3. Reset employee housing status to pending
-        const employee = employees.find(e => e.employee_id === assignment.employee_id);
+        const employee = employees.find(e => e.id === assignment.employee_id);
         if (employee) {
           await Employee.update(employee.id, { housing_status: 'pending' });
         }

@@ -128,13 +128,43 @@ export default function Employees() {
     }
   };
 
+  const handleApproveEmployee = async (employee) => {
+    try {
+      await Employee.update(employee.id, { 
+        status: 'active',
+        housing_status: 'pending' // Set to pending so they can be assigned housing
+      });
+      const data = await Employee.list('-created_date');
+      setEmployees(data);
+      alert(`Employee ${employee.full_name} has been approved and is now active.`);
+    } catch (error) {
+      console.error('Error approving employee:', error);
+      alert('Error approving employee. Please try again.');
+    }
+  };
+
+  const handleRejectEmployee = async (employee) => {
+    if (window.confirm(`Are you sure you want to reject ${employee.full_name}? This will delete their record.`)) {
+      try {
+        await Employee.delete(employee.id);
+        const data = await Employee.list('-created_date');
+        setEmployees(data);
+        alert(`Employee ${employee.full_name} has been rejected and removed.`);
+      } catch (error) {
+        console.error('Error rejecting employee:', error);
+        alert('Error rejecting employee. Please try again.');
+      }
+    }
+  };
+
   const getStats = () => {
     const totalEmployees = employees.length;
-    const assignedEmployees = employees.filter(e => e.housing_status === 'assigned').length;
-    const pendingEmployees = employees.filter(e => e.housing_status === 'pending').length;
-    const notRequiredEmployees = employees.filter(e => e.housing_status === 'not_required').length;
+    const newEmployees = employees.filter(e => e.status === 'new').length;
+    const assignedEmployees = employees.filter(e => e.housing_status === 'assigned' && e.status !== 'new').length;
+    const pendingEmployees = employees.filter(e => e.housing_status === 'pending' && e.status !== 'new').length;
+    const notRequiredEmployees = employees.filter(e => e.housing_status === 'not_required' && e.status !== 'new').length;
     
-    return { totalEmployees, assignedEmployees, pendingEmployees, notRequiredEmployees };
+    return { totalEmployees, newEmployees, assignedEmployees, pendingEmployees, notRequiredEmployees };
   };
 
   const handleExportToExcel = () => {
@@ -361,7 +391,7 @@ export default function Employees() {
         </motion.div>
 
         {/* Stats Cards */}
-        <div className="grid grid-cols-1 md:grid-cols-4 gap-6">
+        <div className="grid grid-cols-1 md:grid-cols-5 gap-6">
           <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.1 }}>
             <Card className={`${isDarkMode ? 'bg-slate-800/90 border border-slate-700' : 'bg-white/80 border-0'} backdrop-blur-sm shadow-xl`}>
               <CardContent className="p-6">
@@ -371,7 +401,7 @@ export default function Employees() {
                   </div>
                   <div>
                     <p className={`text-2xl font-bold ${isDarkMode ? 'text-slate-100' : 'text-slate-900'}`}>{stats.totalEmployees}</p>
-                    <p className={`text-sm ${isDarkMode ? 'text-slate-400' : 'text-slate-600'}`}>{t('totalEmployees')}</p>
+                    <p className={`text-sm ${isDarkMode ? 'text-slate-400' : 'text-slate-600'}`}>Total</p>
                   </div>
                 </div>
               </CardContent>
@@ -382,12 +412,12 @@ export default function Employees() {
             <Card className={`${isDarkMode ? 'bg-slate-800/90 border border-slate-700' : 'bg-white/80 border-0'} backdrop-blur-sm shadow-xl`}>
               <CardContent className="p-6">
                 <div className="flex items-center gap-4">
-                  <div className={`p-3 ${isDarkMode ? 'bg-slate-700' : 'bg-green-100'} rounded-xl`}>
-                    <UserCheck className="w-6 h-6 text-green-600" />
+                  <div className={`p-3 ${isDarkMode ? 'bg-slate-700' : 'bg-orange-100'} rounded-xl`}>
+                    <AlertCircle className="w-6 h-6 text-orange-600" />
                   </div>
                   <div>
-                    <p className={`text-2xl font-bold ${isDarkMode ? 'text-slate-100' : 'text-slate-900'}`}>{stats.assignedEmployees}</p>
-                    <p className={`text-sm ${isDarkMode ? 'text-slate-400' : 'text-slate-600'}`}>{t('assigned')}</p>
+                    <p className={`text-2xl font-bold ${isDarkMode ? 'text-slate-100' : 'text-slate-900'}`}>{stats.newEmployees}</p>
+                    <p className={`text-sm ${isDarkMode ? 'text-slate-400' : 'text-slate-600'}`}>New</p>
                   </div>
                 </div>
               </CardContent>
@@ -398,12 +428,12 @@ export default function Employees() {
             <Card className={`${isDarkMode ? 'bg-slate-800/90 border border-slate-700' : 'bg-white/80 border-0'} backdrop-blur-sm shadow-xl`}>
               <CardContent className="p-6">
                 <div className="flex items-center gap-4">
-                  <div className={`p-3 ${isDarkMode ? 'bg-slate-700' : 'bg-yellow-100'} rounded-xl`}>
-                    <Clock className="w-6 h-6 text-yellow-600" />
+                  <div className={`p-3 ${isDarkMode ? 'bg-slate-700' : 'bg-green-100'} rounded-xl`}>
+                    <UserCheck className="w-6 h-6 text-green-600" />
                   </div>
                   <div>
-                    <p className={`text-2xl font-bold ${isDarkMode ? 'text-slate-100' : 'text-slate-900'}`}>{stats.pendingEmployees}</p>
-                    <p className={`text-sm ${isDarkMode ? 'text-slate-400' : 'text-slate-600'}`}>{t('pending')}</p>
+                    <p className={`text-2xl font-bold ${isDarkMode ? 'text-slate-100' : 'text-slate-900'}`}>{stats.assignedEmployees}</p>
+                    <p className={`text-sm ${isDarkMode ? 'text-slate-400' : 'text-slate-600'}`}>Assigned</p>
                   </div>
                 </div>
               </CardContent>
@@ -414,12 +444,28 @@ export default function Employees() {
             <Card className={`${isDarkMode ? 'bg-slate-800/90 border border-slate-700' : 'bg-white/80 border-0'} backdrop-blur-sm shadow-xl`}>
               <CardContent className="p-6">
                 <div className="flex items-center gap-4">
+                  <div className={`p-3 ${isDarkMode ? 'bg-slate-700' : 'bg-yellow-100'} rounded-xl`}>
+                    <Clock className="w-6 h-6 text-yellow-600" />
+                  </div>
+                  <div>
+                    <p className={`text-2xl font-bold ${isDarkMode ? 'text-slate-100' : 'text-slate-900'}`}>{stats.pendingEmployees}</p>
+                    <p className={`text-sm ${isDarkMode ? 'text-slate-400' : 'text-slate-600'}`}>Pending</p>
+                  </div>
+                </div>
+              </CardContent>
+            </Card>
+          </motion.div>
+
+          <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.5 }}>
+            <Card className={`${isDarkMode ? 'bg-slate-800/90 border border-slate-700' : 'bg-white/80 border-0'} backdrop-blur-sm shadow-xl`}>
+              <CardContent className="p-6">
+                <div className="flex items-center gap-4">
                   <div className={`p-3 ${isDarkMode ? 'bg-slate-700' : 'bg-slate-100'} rounded-xl`}>
                     <AlertCircle className="w-6 h-6 text-slate-600" />
                   </div>
                   <div>
                     <p className={`text-2xl font-bold ${isDarkMode ? 'text-slate-100' : 'text-slate-900'}`}>{stats.notRequiredEmployees}</p>
-                    <p className={`text-sm ${isDarkMode ? 'text-slate-400' : 'text-slate-600'}`}>{t('notRequired')}</p>
+                    <p className={`text-sm ${isDarkMode ? 'text-slate-400' : 'text-slate-600'}`}>Not Required</p>
                   </div>
                 </div>
               </CardContent>
@@ -504,6 +550,8 @@ export default function Employees() {
             isLoading={isLoading}
             onEdit={handleEdit}
             onDelete={handleDelete}
+            onApprove={handleApproveEmployee}
+            onReject={handleRejectEmployee}
             userRole={userRole}
           />
         )}

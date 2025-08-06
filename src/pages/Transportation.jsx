@@ -123,8 +123,8 @@ export default function TransportationPage() {
   const getStats = () => {
     const totalRoutes = routes.length;
     const activeRoutes = routes.filter(r => r.active).length;
-    const totalCapacity = routes.reduce((sum, r) => sum + r.capacity, 0);
-    const totalBookings = routes.reduce((sum, r) => sum + r.current_bookings, 0);
+    const totalCapacity = routes.reduce((sum, r) => sum + (r.capacity || 0), 0);
+    const totalBookings = routes.reduce((sum, r) => sum + (r.current_bookings || 0), 0);
     
     return { totalRoutes, activeRoutes, totalCapacity, totalBookings };
   };

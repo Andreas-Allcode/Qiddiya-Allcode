@@ -19,8 +19,8 @@ export default function AssignmentForm({ assignment, employees, rooms, assignmen
   const { isDarkMode } = useDarkMode();
 
   const [formData, setFormData] = useState({
-    employee_id: assignment?.employee_id || "",
-    room_id: assignment?.room_id || "",
+    employee_id: assignment ? employees.find(e => e.id === assignment.employee_id)?.employee_id || "" : "",
+    room_id: assignment ? rooms.find(r => r.id === assignment.room_id)?.room_number || "" : "",
     assignment_date: assignment?.assignment_date || new Date().toISOString().split('T')[0],
     move_in_date: assignment?.move_in_date || "",
     move_out_date: assignment?.move_out_date || "",
@@ -60,8 +60,25 @@ export default function AssignmentForm({ assignment, employees, rooms, assignmen
       if (selectedRoom.room_quality === 3) calculatedDeduction = 1800;
     }
     
+    // Find the employee and room UUIDs
+    const selectedEmployee = employees.find(e => e.employee_id === formData.employee_id);
+    const targetRoom = rooms.find(r => r.room_number === formData.room_id);
+    
+    // Validate that employee and room exist
+    if (!selectedEmployee) {
+      alert(t('employeeNotFound'));
+      return;
+    }
+    
+    if (!targetRoom) {
+      alert(t('roomNotFound'));
+      return;
+    }
+    
     onSubmit({
       ...formData,
+      employee_id: selectedEmployee.id, // Use UUID instead of employee_id string
+      room_id: targetRoom.id, // Use UUID instead of room_number string
       monthly_deduction: calculatedDeduction,
       assigned_by: "Administrator"
     });
@@ -82,14 +99,29 @@ export default function AssignmentForm({ assignment, employees, rooms, assignmen
     // An employee is available if they are NOT in the active set,
     // OR if they are the employee of the current assignment being edited
     return employees.filter(emp => {
-        if (assignment && emp.employee_id === assignment.employee_id) {
+        if (assignment && emp.id === assignment.employee_id) {
             return true; // Always include the employee being edited
         }
-        return !activeEmployeeIds.has(emp.employee_id); // Only include employees not actively assigned
+        return !activeEmployeeIds.has(emp.id); // Only include employees not actively assigned
     });
   }, [employees, assignments, assignment]);
   
-  const availableRooms = rooms.filter(room => room.status === 'available');
+  const availableRooms = useMemo(() => {
+    // Get IDs of all rooms with an active assignment
+    const occupiedRoomIds = new Set(
+        assignments
+            .filter(a => a.status === 'active')
+            .map(a => a.room_id)
+    );
+
+    // A room is available if it's not occupied OR if it's the room being edited
+    return rooms.filter(room => {
+        if (assignment && room.id === assignment.room_id) {
+            return true; // Always include the room being edited
+        }
+        return room.status === 'available' && !occupiedRoomIds.has(room.id);
+    });
+  }, [rooms, assignments, assignment]);
 
   return (
     <motion.div

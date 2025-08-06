@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useState, useEffect } from "react";
 import { motion } from "framer-motion";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -9,10 +9,13 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { X, Save } from "lucide-react";
 import { useLanguage } from "@/components/LanguageProvider";
 import { useTranslations } from "@/components/translations";
+import { Room } from "@/api/entities";
 
 export default function MaintenanceForm({ request, onSubmit, onCancel, userRole }) {
   const { language } = useLanguage();
   const { t } = useTranslations(language);
+  const [rooms, setRooms] = useState([]);
+  const [loadingRooms, setLoadingRooms] = useState(true);
 
   const [formData, setFormData] = useState({
     request_title: request?.request_title || "",
@@ -23,8 +26,39 @@ export default function MaintenanceForm({ request, onSubmit, onCancel, userRole 
     status: request?.status || "submitted"
   });
 
+  useEffect(() => {
+    const loadRooms = async () => {
+      try {
+        const roomData = await Room.list();
+        setRooms(roomData);
+      } catch (error) {
+        console.error('Error loading rooms:', error);
+      } finally {
+        setLoadingRooms(false);
+      }
+    };
+    loadRooms();
+  }, []);
+
   const handleSubmit = (e) => {
     e.preventDefault();
+    
+    // Validate required fields
+    if (!formData.request_title.trim()) {
+      alert("Request title is required.");
+      return;
+    }
+    
+    if (!formData.description.trim()) {
+      alert("Description is required.");
+      return;
+    }
+    
+    if (!formData.location.trim()) {
+      alert("Location/Room is required for maintenance requests.");
+      return;
+    }
+    
     const submissionData = {
       ...formData
     };
@@ -122,13 +156,19 @@ export default function MaintenanceForm({ request, onSubmit, onCancel, userRole 
 
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                  <div className="space-y-2">
-                  <Label htmlFor="location">{t('location')}</Label>
-                  <Input
-                    id="location"
-                    value={formData.location}
-                    onChange={(e) => handleInputChange("location", e.target.value)}
-                    placeholder={t('enterLocation')}
-                  />
+                  <Label htmlFor="location">{t('room')} *</Label>
+                  <Select value={formData.location} onValueChange={(v) => handleInputChange("location", v)}>
+                    <SelectTrigger>
+                      <SelectValue placeholder={loadingRooms ? "Loading rooms..." : "Select a room"} />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {rooms.map(room => (
+                        <SelectItem key={room.id} value={`${room.room_number} - ${room.block}`}>
+                          {room.room_number} - {room.block} (Floor {room.floor})
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
                 </div>
                 {userRole === 'administrator' && (
                   <div className="space-y-2">

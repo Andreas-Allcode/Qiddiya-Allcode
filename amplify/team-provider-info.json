@@ -1,0 +1,23 @@
+{
+  "dev": {
+    "awscloudformation": {
+      "AuthRoleName": "amplify-qiddiya-dev-9a8f4-authRole",
+      "UnauthRoleArn": "arn:aws:iam::302740385673:role/amplify-qiddiya-dev-9a8f4-unauthRole",
+      "AuthRoleArn": "arn:aws:iam::302740385673:role/amplify-qiddiya-dev-9a8f4-authRole",
+      "Region": "us-east-1",
+      "DeploymentBucketName": "amplify-qiddiya-dev-9a8f4-deployment",
+      "UnauthRoleName": "amplify-qiddiya-dev-9a8f4-unauthRole",
+      "StackName": "amplify-qiddiya-dev-9a8f4",
+      "StackId": "arn:aws:cloudformation:us-east-1:302740385673:stack/amplify-qiddiya-dev-9a8f4/fe80a270-7218-11f0-b0f0-0affe1fa4543",
+      "AmplifyAppId": "d30ydb6n4p8b13"
+    },
+    "categories": {
+      "hosting": {
+        "amplifyhosting": {
+          "appId": "d30ydb6n4p8b13",
+          "type": "manual"
+        }
+      }
+    }
+  }
+}

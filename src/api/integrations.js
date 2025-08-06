@@ -1,22 +1,16 @@
-import { base44 } from './base44Client';
+// Placeholder integrations for Supabase migration
+// These can be implemented with actual services later
 
+export const Core = {
+  InvokeLLM: () => Promise.resolve({ error: 'Not implemented' }),
+  SendEmail: () => Promise.resolve({ error: 'Not implemented' }),
+  UploadFile: () => Promise.resolve({ error: 'Not implemented' }),
+  GenerateImage: () => Promise.resolve({ error: 'Not implemented' }),
+  ExtractDataFromUploadedFile: () => Promise.resolve({ error: 'Not implemented' })
+};
 
-
-
-export const Core = base44.integrations.Core;
-
-export const InvokeLLM = base44.integrations.Core.InvokeLLM;
-
-export const SendEmail = base44.integrations.Core.SendEmail;
-
-export const UploadFile = base44.integrations.Core.UploadFile;
-
-export const GenerateImage = base44.integrations.Core.GenerateImage;
-
-export const ExtractDataFromUploadedFile = base44.integrations.Core.ExtractDataFromUploadedFile;
-
-
-
-
-
-
+export const InvokeLLM = Core.InvokeLLM;
+export const SendEmail = Core.SendEmail;
+export const UploadFile = Core.UploadFile;
+export const GenerateImage = Core.GenerateImage;
+export const ExtractDataFromUploadedFile = Core.ExtractDataFromUploadedFile;

@@ -1,6 +1,6 @@
 
 import React, { useState, useEffect } from "react";
-import { MaintenanceRequest, User } from "@/api/entities"; // Import User
+import { MaintenanceRequest, User, Employee, Assignment } from "@/api/entities"; // Import User, Employee, and Assignment
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -95,9 +95,29 @@ export default function Maintenance() {
         await MaintenanceRequest.update(editingRequest.id, requestData);
       } else {
         const user = await User.me();
+        // Find employee record by email to get the correct ID
+        const employees = await Employee.list();
+        const employee = employees.find(emp => emp.email === user.email);
+        
+        if (!employee) {
+          alert('Employee record not found. Please contact administrator.');
+          return;
+        }
+        
+        // Check if employee has housing assignment
+        const assignments = await Assignment.list();
+        const hasHousing = assignments.some(assignment => 
+          assignment.employee_id === employee.id && assignment.status === 'active'
+        );
+        
+        if (!hasHousing) {
+          alert('You must have an active housing assignment before submitting maintenance requests. Please contact administrator.');
+          return;
+        }
+        
         const submissionData = {
           ...requestData,
-          submitted_by: user.email // Ensure submitted_by is set
+          submitted_by: employee.id
         };
         await MaintenanceRequest.create(submissionData);
       }
@@ -207,13 +227,15 @@ export default function Maintenance() {
                 {isExporting ? t('exporting') : t('exportToExcel')}
               </Button>
             )}
-            <Button 
-              onClick={() => setShowForm(true)}
-              className="bg-gradient-to-r from-orange-500 to-orange-600 hover:from-orange-600 hover:to-orange-700 shadow-lg"
-            >
-              <Plus className="w-4 h-4 mr-2" />
-              {t('newRequest')}
-            </Button>
+            {userRole !== 'administrator' && (
+              <Button 
+                onClick={() => setShowForm(true)}
+                className="bg-gradient-to-r from-orange-500 to-orange-600 hover:from-orange-600 hover:to-orange-700 shadow-lg"
+              >
+                <Plus className="w-4 h-4 mr-2" />
+                {t('newRequest')}
+              </Button>
+            )}
           </div>
         </motion.div>
 

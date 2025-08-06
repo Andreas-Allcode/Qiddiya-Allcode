@@ -1,7 +1,8 @@
 
 
 import React, { useState, useEffect } from "react";
-import { User } from "@/api/entities";
+import { useAuth } from "@/contexts/AuthContext";
+import { supabase } from "@/lib/supabase";
 import { Link, useLocation } from "react-router-dom";
 import { createPageUrl } from "@/utils";
 import { 
@@ -48,6 +49,7 @@ const AppLayout = ({ children }) => {
   const { language } = useLanguage();
   const { isDarkMode } = useDarkMode();
   const { t } = useTranslations(language);
+  const { user, signOut } = useAuth();
   const [userRole, setUserRole] = useState(null);
   const [isLoading, setIsLoading] = useState(true);
   const [isRedirecting, setIsRedirecting] = useState(false);
@@ -56,30 +58,31 @@ const AppLayout = ({ children }) => {
   const isWelcomePage = location.pathname === '/welcome';
 
   useEffect(() => {
-    checkUserRole();
-  }, []);
+    if (user) {
+      checkUserRole();
+    }
+  }, [user]);
 
   const checkUserRole = async () => {
     try {
-      const user = await User.me();
-      const role = user?.app_role || null;
-      setUserRole(role);
+      // Get user profile from Supabase
+      const { data: profile } = await supabase
+        .from('profiles')
+        .select('app_role')
+        .eq('id', user.id)
+        .single();
       
-      // Update user's last seen status if it's been a while
-      const now = new Date();
-      const lastSeen = user.last_seen_at ? new Date(user.last_seen_at) : null;
-      // Only update if last seen was more than 5 minutes ago to avoid spamming updates
-      if (!lastSeen || (now.getTime() - lastSeen.getTime()) > 5 * 60 * 1000) {
-        await User.updateMyUserData({ last_seen_at: now.toISOString() });
-      }
+      const role = profile?.app_role || 'employee'; // Default to employee
+      setUserRole(role);
       
       // Redirect employees to announcements if they're on dashboard/home
       if (role === 'employee' && (location.pathname === '/' || location.pathname === '/dashboard')) {
-        setIsRedirecting(true); // Set redirecting state
+        setIsRedirecting(true);
         window.location.href = '/announcements';
       }
     } catch (error) {
       console.error('Error checking user role:', error);
+      setUserRole('employee'); // Default fallback
     } finally {
       setIsLoading(false);
     }
@@ -310,19 +313,17 @@ const AppLayout = ({ children }) => {
                     {userRole === 'administrator' ? t('administrator') : t('employee')}
                   </p>
                   <Button 
-                    asChild 
+                    onClick={signOut}
                     variant="ghost" 
                     size="icon" 
                     className={`w-7 h-7 ${
                       isDarkMode 
-                        ? 'text-slate-400 hover:bg-slate-700 hover:text-green-400'
-                        : 'text-slate-500 hover:bg-green-100 hover:text-green-600'
+                        ? 'text-slate-400 hover:bg-slate-700 hover:text-red-400'
+                        : 'text-slate-500 hover:bg-red-100 hover:text-red-600'
                     }`} 
-                    title={t('switchRole')}
+                    title="Sign Out"
                   >
-                    <Link to={createPageUrl('welcome')}>
-                      <Replace className="w-4 h-4" />
-                    </Link>
+                    <Replace className="w-4 h-4" />
                   </Button>
                 </div>
                 <p className={`text-xs truncate ${isDarkMode ? 'text-green-400' : 'text-green-600'}`}>

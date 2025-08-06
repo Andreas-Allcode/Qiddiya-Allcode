@@ -87,10 +87,21 @@ export default function AutoAssignmentModal({ employees, rooms, assignments, onC
           // Use employee's check-in date if available, otherwise use today
           const assignmentDate = employee.check_in_date || new Date().toISOString().split('T')[0];
 
+          // Validate employee and room exist
+          if (!employee.id || !bestRoom.id) {
+            assignmentResults.push({
+              employee,
+              room: bestRoom,
+              status: 'failed',
+              error: 'Invalid employee or room ID'
+            });
+            continue;
+          }
+
           try {
             await Assignment.create({
-              employee_id: employee.employee_id,
-              room_id: bestRoom.room_number,
+              employee_id: employee.id,
+              room_id: bestRoom.id,
               assignment_date: assignmentDate,
               move_in_date: assignmentDate,
               assignment_type: 'automatic',

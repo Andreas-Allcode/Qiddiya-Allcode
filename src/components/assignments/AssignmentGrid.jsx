@@ -152,8 +152,8 @@ export default function AssignmentGrid({ assignments, employees, rooms, isLoadin
   return (
     <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
       {assignments.map((assignment, index) => {
-        const employee = employees.find(e => e.employee_id === assignment.employee_id);
-        const room = rooms.find(r => r.room_number === assignment.room_id);
+        const employee = employees.find(e => e.id === assignment.employee_id);
+        const room = rooms.find(r => r.id === assignment.room_id);
         return (
           <AssignmentCard
             key={assignment.id}

@@ -83,15 +83,21 @@ export default function Rooms() {
   }, []);
 
   // Helper function to calculate actual occupancy for a room
-  const getActualOccupancy = (roomNumber) => {
-    return assignments.filter(a => a.room_id === roomNumber && a.status === 'active').length;
+  const getActualOccupancy = (roomId) => {
+    return assignments.filter(a => a.room_id === roomId && a.status === 'active').length;
   };
 
   // Update rooms with actual occupancy before filtering
-  const roomsWithActualOccupancy = rooms.map(room => ({
-    ...room,
-    current_occupancy: getActualOccupancy(room.room_number)
-  }));
+  const roomsWithActualOccupancy = rooms.map(room => {
+    const currentOccupancy = getActualOccupancy(room.id);
+    const availableCapacity = room.capacity - currentOccupancy;
+    return {
+      ...room,
+      current_occupancy: currentOccupancy,
+      available_capacity: availableCapacity,
+      status: currentOccupancy >= room.capacity ? 'occupied' : (room.status === 'maintenance' ? 'maintenance' : 'available')
+    };
+  });
 
   const loadRooms = async () => {
     const [roomData, employeeData, assignmentData] = await Promise.all([

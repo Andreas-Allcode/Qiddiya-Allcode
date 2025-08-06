@@ -28,14 +28,25 @@ export default function Announcements() {
         const user = await User.me();
         const today = new Date().toISOString().split('T')[0];
 
-        const [requests, meals, routes] = await Promise.all([
-          MaintenanceRequest.filter({ 
-            submitted_by: user.email, 
-            status: { $in: ['submitted', 'in_progress', 'acknowledged', 'escalated'] }
-          }, '-created_date', 3),
-          Meal.filter({ available_date: today, chef_special: true }, '-price', 3),
-          Transportation.filter({ active: true }, 'departure_time', 3)
+        const [allRequests, allMeals, allRoutes] = await Promise.all([
+          MaintenanceRequest.list('-created_date'),
+          Meal.list('-date'),
+          Transportation.list('departure_time')
         ]);
+
+        // Filter data locally
+        const requests = allRequests
+          .filter(r => r.submitted_by === user.email && 
+                      ['submitted', 'in_progress', 'acknowledged', 'escalated'].includes(r.status))
+          .slice(0, 3);
+        
+        const meals = allMeals
+          .filter(m => m.date === today)
+          .slice(0, 3);
+        
+        const routes = allRoutes
+          .filter(r => r.active === true)
+          .slice(0, 3);
 
         setAnnouncementData({ requests, meals, routes });
       } catch (error) {

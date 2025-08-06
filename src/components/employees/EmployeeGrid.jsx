@@ -35,8 +35,18 @@ const parseAsUTCDate = (dateString) => {
   return new Date(Date.UTC(year, month - 1, day, 12, 0, 0));
 };
 
-const EmployeeCard = ({ employee, onEdit, onDelete, userRole, index, t }) => {
-  const getStatusBadge = (status) => {
+const EmployeeCard = ({ employee, onEdit, onDelete, onApprove, onReject, userRole, index, t }) => {
+  const getStatusBadge = (status, employeeStatus) => {
+    // Show employee status if it's "new"
+    if (employeeStatus === 'new') {
+      return (
+        <Badge className="bg-orange-100 text-orange-700 border-orange-200">
+          <AlertCircle className="w-3 h-3 mr-1" />
+          Pending Approval
+        </Badge>
+      );
+    }
+    
     const statusConfig = {
       'assigned': 'bg-green-100 text-green-700 border-green-200',
       'pending': 'bg-yellow-100 text-yellow-700 border-yellow-200',
@@ -77,7 +87,7 @@ const EmployeeCard = ({ employee, onEdit, onDelete, userRole, index, t }) => {
                 <p className="text-sm text-slate-600">{t(employee.department)}</p>
               </div>
             </div>
-            {getStatusBadge(employee.housing_status)}
+            {getStatusBadge(employee.housing_status, employee.status)}
           </div>
         </CardHeader>
         
@@ -130,16 +140,29 @@ const EmployeeCard = ({ employee, onEdit, onDelete, userRole, index, t }) => {
         
         {userRole === 'administrator' && (
           <CardFooter className="p-6 pt-0">
-            <div className="flex gap-2 w-full">
-              <Button variant="outline" size="sm" className="flex-1" onClick={() => onEdit(employee)}>
-                <Edit className="w-3 h-3 mr-2" />
-                {t('edit')}
-              </Button>
-              <Button variant="outline" size="sm" className="flex-1 border-red-300 text-red-700 hover:bg-red-50" onClick={() => onDelete(employee)}>
-                <Trash2 className="w-3 h-3 mr-2" />
-                {t('delete')}
-              </Button>
-            </div>
+            {employee.status === 'new' ? (
+              <div className="flex gap-2 w-full">
+                <Button size="sm" className="flex-1 bg-green-600 hover:bg-green-700 text-white" onClick={() => onApprove(employee)}>
+                  <UserCheck className="w-3 h-3 mr-2" />
+                  Approve
+                </Button>
+                <Button variant="outline" size="sm" className="flex-1 border-red-300 text-red-700 hover:bg-red-50" onClick={() => onReject(employee)}>
+                  <Trash2 className="w-3 h-3 mr-2" />
+                  Reject
+                </Button>
+              </div>
+            ) : (
+              <div className="flex gap-2 w-full">
+                <Button variant="outline" size="sm" className="flex-1" onClick={() => onEdit(employee)}>
+                  <Edit className="w-3 h-3 mr-2" />
+                  {t('edit')}
+                </Button>
+                <Button variant="outline" size="sm" className="flex-1 border-red-300 text-red-700 hover:bg-red-50" onClick={() => onDelete(employee)}>
+                  <Trash2 className="w-3 h-3 mr-2" />
+                  {t('delete')}
+                </Button>
+              </div>
+            )}
           </CardFooter>
         )}
       </Card>
@@ -147,7 +170,7 @@ const EmployeeCard = ({ employee, onEdit, onDelete, userRole, index, t }) => {
   );
 };
 
-export default function EmployeeGrid({ employees, isLoading, onEdit, onDelete, userRole }) {
+export default function EmployeeGrid({ employees, isLoading, onEdit, onDelete, onApprove, onReject, userRole }) {
   const { language } = useLanguage();
   const { t } = useTranslations(language);
 
@@ -183,6 +206,8 @@ export default function EmployeeGrid({ employees, isLoading, onEdit, onDelete, u
           employee={employee}
           onEdit={onEdit}
           onDelete={onDelete}
+          onApprove={onApprove}
+          onReject={onReject}
           userRole={userRole}
           index={index}
           t={t}

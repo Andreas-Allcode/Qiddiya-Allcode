@@ -16,7 +16,7 @@ import { format } from "date-fns";
 import { useLanguage } from "@/components/LanguageProvider";
 import { useTranslations } from "@/components/translations";
 
-const DeductionCard = ({ deduction, employee, onEdit, onDelete, userRole, index, t, language }) => {
+const DeductionCard = ({ deduction, employee, room, onEdit, onDelete, userRole, index, t, language }) => {
 
   const getStatusBadge = (status) => {
     const statusConfig = {
@@ -63,7 +63,7 @@ const DeductionCard = ({ deduction, employee, onEdit, onDelete, userRole, index,
                 <CardTitle className="text-lg font-bold text-slate-900">
                   {employee?.full_name || t('unknownEmployee')}
                 </CardTitle>
-                <p className="text-sm text-slate-600">{employee?.employee_id}</p>
+                <p className="text-sm text-slate-600">{employee?.employee_id} • Room {room?.room_number || 'N/A'}</p>
               </div>
             </div>
             <div className="flex items-center gap-2">
@@ -106,7 +106,7 @@ const DeductionCard = ({ deduction, employee, onEdit, onDelete, userRole, index,
   );
 };
 
-export default function DeductionGrid({ deductions, employees, isLoading, onEdit, onDelete, userRole }) {
+export default function DeductionGrid({ deductions, employees, rooms, isLoading, onEdit, onDelete, userRole }) {
   const { language } = useLanguage();
   const { t } = useTranslations(language);
 
@@ -137,12 +137,18 @@ export default function DeductionGrid({ deductions, employees, isLoading, onEdit
   return (
     <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
       {deductions.map((deduction, index) => {
-        const employee = employees.find(e => e.employee_id === deduction.employee_id);
+        const employee = employees.find(e => e.id === deduction.employee_id);
+        // Extract room number from description if available
+        const roomMatch = deduction.description?.match(/Room (\w+)/);
+        const roomNumber = roomMatch ? roomMatch[1] : null;
+        const room = rooms?.find(r => r.room_number === roomNumber);
+        
         return(
           <DeductionCard
             key={deduction.id}
             deduction={deduction}
             employee={employee}
+            room={room}
             onEdit={onEdit}
             onDelete={onDelete}
             userRole={userRole}

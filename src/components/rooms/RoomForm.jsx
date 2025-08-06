@@ -14,7 +14,7 @@ import { format } from "date-fns"; // Import format
 export default function RoomForm({ room, allRooms, onSubmit, onCancel, occupants = [] }) {
   const [formData, setFormData] = useState({
     room_number: room?.room_number || "",
-    room_type: room?.room_type || "single",
+    room_type: room?.room_type || "standard",
     block: room?.block || "",
     floor: room?.floor || 1,
     capacity: room?.capacity || 1,
@@ -104,10 +104,9 @@ export default function RoomForm({ room, allRooms, onSubmit, onCancel, occupants
                       <SelectValue placeholder="Select type" />
                     </SelectTrigger>
                     <SelectContent>
-                      <SelectItem value="single">Single</SelectItem>
-                      <SelectItem value="double">Double</SelectItem>
-                      <SelectItem value="triple">Triple</SelectItem>
-                      <SelectItem value="quad">Quad</SelectItem>
+                      <SelectItem value="standard">Standard</SelectItem>
+                      <SelectItem value="deluxe">Deluxe</SelectItem>
+                      <SelectItem value="premium">Premium</SelectItem>
                       <SelectItem value="suite">Suite</SelectItem>
                     </SelectContent>
                   </Select>

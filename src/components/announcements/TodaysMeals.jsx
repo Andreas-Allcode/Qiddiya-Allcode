@@ -5,7 +5,7 @@ import { createPageUrl } from '@/utils';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
-import { Utensils, ArrowRight, Sparkles, DollarSign } from 'lucide-react';
+import { Utensils, ArrowRight, Sparkles } from 'lucide-react';
 import { useLanguage } from '@/components/LanguageProvider';
 import { useDarkMode } from '@/components/DarkModeProvider';
 import { useTranslations } from '@/components/translations';
@@ -33,12 +33,8 @@ export default function TodaysMeals({ meals, isLoading }) {
             <ul className="space-y-4">
               {meals.map(meal => (
                 <li key={meal.id} className={`p-3 rounded-lg ${isDarkMode ? 'bg-slate-800' : 'bg-slate-50'}`}>
-                  <div className="flex justify-between items-center">
+                  <div>
                     <p className={`font-semibold ${isDarkMode ? 'text-slate-200' : 'text-slate-800'}`}>{meal.meal_name}</p>
-                    <div className="flex items-center font-bold text-green-500">
-                      <DollarSign className="w-4 h-4" />
-                      <span>{meal.price}</span>
-                    </div>
                   </div>
                   <p className={`text-sm mt-1 ${isDarkMode ? 'text-slate-400' : 'text-slate-500'}`}>{t(meal.meal_type)}</p>
                 </li>

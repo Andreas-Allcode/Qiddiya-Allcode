@@ -35,9 +35,9 @@ function TransferRequestModal({ request, employee, currentRoom, onSubmit, onCanc
   const [formData, setFormData] = useState({
     status: request.status,
     admin_notes: request.admin_notes || "",
-    // Initialize new_room from request.approved_room if it exists (for already processed requests),
+    // Initialize approved_room from request.approved_room if it exists (for already processed requests),
     // otherwise from request.preferred_room, otherwise empty string.
-    new_room: request.approved_room || request.preferred_room || ""
+    approved_room: request.approved_room || request.preferred_room || ""
   });
 
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -78,9 +78,9 @@ function TransferRequestModal({ request, employee, currentRoom, onSubmit, onCanc
         setAvailableRooms(suitable.sort((a, b) => a.room_number.localeCompare(b.room_number))); 
         
         // If preferred_room is set in the request and it's one of the available rooms,
-        // pre-select it in the dropdown if new_room is not already set (e.g. from a previously approved request)
-        if (!formData.new_room && request.preferred_room && suitable.some(r => r.room_number === request.preferred_room)) {
-          setFormData(prev => ({ ...prev, new_room: request.preferred_room }));
+        // pre-select it in the dropdown if approved_room is not already set (e.g. from a previously approved request)
+        if (!formData.approved_room && request.preferred_room && suitable.some(r => r.room_number === request.preferred_room)) {
+          setFormData(prev => ({ ...prev, approved_room: request.preferred_room }));
         }
 
       } catch (error) {
@@ -96,7 +96,7 @@ function TransferRequestModal({ request, employee, currentRoom, onSubmit, onCanc
     e.preventDefault();
     
     // Validate that a room is selected if status is approved
-    if (formData.status === 'approved' && !formData.new_room) {
+    if (formData.status === 'approved' && !formData.approved_room) {
       alert("Please select a room for the approved transfer.");
       return;
     }
@@ -195,8 +195,8 @@ function TransferRequestModal({ request, employee, currentRoom, onSubmit, onCanc
                       setFormData(prev => ({ 
                         ...prev, 
                         status: value,
-                        // Clear new_room if status changes from approved to something else
-                        ...(value !== 'approved' && { new_room: '' })
+                        // Clear approved_room if status changes from approved to something else
+                        ...(value !== 'approved' && { approved_room: '' })
                       }));
                     }}
                   >
@@ -215,12 +215,12 @@ function TransferRequestModal({ request, employee, currentRoom, onSubmit, onCanc
                 {/* New Room Selection - Show only when status is approved */}
                 {formData.status === 'approved' && (
                   <div>
-                    <Label htmlFor="new_room" className={`mb-2 block ${isDarkMode ? 'text-slate-300' : 'text-slate-700'}`}>
+                    <Label htmlFor="approved_room" className={`mb-2 block ${isDarkMode ? 'text-slate-300' : 'text-slate-700'}`}>
                       Assign to Room *
                     </Label>
                     <Select
-                      value={formData.new_room}
-                      onValueChange={(value) => setFormData(prev => ({ ...prev, new_room: value }))}
+                      value={formData.approved_room}
+                      onValueChange={(value) => setFormData(prev => ({ ...prev, approved_room: value }))}
                       disabled={availableRooms.length === 0} // Disable if no rooms are available
                     >
                       <SelectTrigger className={isDarkMode ? 'bg-slate-700 border-slate-600' : ''}>
@@ -355,7 +355,7 @@ export default function TransferRequests() {
       // requestData already contains status, admin_notes, processed_by, processed_date, and potentially approved_room (from new_room in modal)
       await TransferRequest.update(selectedRequest.id, requestData);
       
-      // If approved and a new room is selected, handle the room reassignment
+      // If approved and a room is selected, handle the room reassignment
       if (requestData.status === 'approved' && requestData.approved_room) {
         try {
           // Get current active assignment for this employee

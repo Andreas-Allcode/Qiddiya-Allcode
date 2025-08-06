@@ -1,8 +1,19 @@
-import { createClient } from '@base44/sdk';
-// import { getAccessToken } from '@base44/sdk/utils/auth-utils';
+import { supabase } from '@/lib/supabase';
 
-// Create a client with authentication required
-export const base44 = createClient({
-  appId: "6855afc9881a9f4b3ee92dad", 
-  requiresAuth: true // Ensure authentication is required for all operations
-});
+// Simple API client using Supabase
+export const apiClient = {
+  // Get current user
+  getCurrentUser: async () => {
+    const { data: { user } } = await supabase.auth.getUser()
+    return user
+  },
+  
+  // Database operations
+  from: (table) => supabase.from(table),
+  
+  // Storage operations
+  storage: supabase.storage
+};
+
+// For backward compatibility
+export const base44 = apiClient;

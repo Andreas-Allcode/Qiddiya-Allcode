@@ -31,6 +31,7 @@ export default function Deductions() {
 
   const [deductions, setDeductions] = useState([]);
   const [employees, setEmployees] = useState([]);
+  const [rooms, setRooms] = useState([]);
   const [filteredDeductions, setFilteredDeductions] = useState([]);
   const [isLoading, setIsLoading] = useState(true);
   const [searchTerm, setSearchTerm] = useState("");
@@ -78,12 +79,14 @@ export default function Deductions() {
 
   const loadData = async () => {
     try {
-      const [deductionsData, employeesData] = await Promise.all([
+      const [deductionsData, employeesData, roomsData] = await Promise.all([
         Deduction.list('-created_date'),
-        Employee.list()
+        Employee.list(),
+        Room.list()
       ]);
       setDeductions(deductionsData);
       setEmployees(employeesData);
+      setRooms(roomsData);
     } catch (error) {
       console.error('Error loading data:', error);
     }
@@ -198,16 +201,16 @@ export default function Deductions() {
       }
 
       // Now proceed with the regular sync logic
-      const employeeMap = new Map(allEmployees.map(e => [e.employee_id, e]));
+      const employeeMap = new Map(allEmployees.map(e => [e.id, e])); // Use UUID id instead of employee_id
       const employeesWithNewDeductions = new Set();
       const newDeductions = [];
 
       // First pass: determine which employees will have new deductions
       for (const assignment of allAssignments) {
-        const employee = employeeMap.get(assignment.employee_id);
+        const employee = employeeMap.get(assignment.employee_id); // assignment.employee_id is now UUID
         if (!employee) continue;
 
-        const room = allRooms.find(r => r.room_number === assignment.room_id);
+        const room = allRooms.find(r => r.id === assignment.room_id); // assignment.room_id is now UUID
         if (!room) continue;
 
         const checkInDate = parseAsUTCDate(employee.check_in_date);
@@ -238,13 +241,28 @@ export default function Deductions() {
       
       await Promise.all(deletePromises);
 
+      // Get existing deductions for this month to prevent duplicates
+      const existingDeductions = await Deduction.filter({ deduction_month: `${currentYear}-${(currentMonthIndex + 1).toString().padStart(2, '0')}-01` });
+      const existingDeductionKeys = new Set(
+        existingDeductions
+          .filter(d => d.deduction_type === 'housing')
+          .map(d => `${d.employee_id}-${d.description?.match(/Room (\w+)/)?.[1] || ''}`)
+      );
+
       // Second pass: create new deductions
       for (const assignment of allAssignments) {
-        const employee = employeeMap.get(assignment.employee_id);
+        const employee = employeeMap.get(assignment.employee_id); // assignment.employee_id is now UUID
         if (!employee) continue;
 
-        const room = allRooms.find(r => r.room_number === assignment.room_id);
+        const room = allRooms.find(r => r.id === assignment.room_id); // assignment.room_id is now UUID
         if (!room) continue;
+
+        // Check for duplicate deduction (same employee + room + month)
+        const deductionKey = `${employee.id}-${room.room_number}`;
+        if (existingDeductionKeys.has(deductionKey)) {
+          console.log(`Skipping duplicate deduction for employee ${employee.employee_id} in room ${room.room_number}`);
+          continue;
+        }
 
         const checkInDate = parseAsUTCDate(employee.check_in_date);
         const moveOutDate = parseAsUTCDate(assignment.move_out_date);
@@ -303,7 +321,7 @@ export default function Deductions() {
 
         if (finalDeductionAmount > 0) {
           newDeductions.push({
-            employee_id: assignment.employee_id,
+            employee_id: employee.id, // Use employee UUID for deduction
             deduction_type: 'housing',
             amount: parseFloat(finalDeductionAmount.toFixed(2)),
             deduction_month: `${currentYear}-${(currentMonthIndex + 1).toString().padStart(2, '0')}-01`,
@@ -573,6 +591,7 @@ export default function Deductions() {
         <DeductionGrid
           deductions={filteredDeductions}
           employees={employees}
+          rooms={rooms}
           isLoading={isLoading}
           onEdit={() => { }}
           onDelete={handleDelete}

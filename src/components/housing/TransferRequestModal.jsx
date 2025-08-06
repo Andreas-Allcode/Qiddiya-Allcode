@@ -24,6 +24,13 @@ export default function TransferRequestModal({ currentRoom, availableRooms, onSu
 
   const handleSubmit = async (e) => {
     e.preventDefault();
+    
+    // Validate required fields
+    if (!currentRoom) {
+      alert("Current room information is required.");
+      return;
+    }
+    
     if (!formData.reason.trim()) {
       alert("Please provide a reason for your transfer request.");
       return;

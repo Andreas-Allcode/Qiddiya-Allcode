@@ -59,7 +59,10 @@ const ActivityItem = ({ activity, index, locale, t, isDarkMode }) => {
       <div className="flex-1 min-w-0">
         <p className={`font-medium truncate ${isDarkMode ? 'text-slate-100' : 'text-slate-900'}`}>{activity.description}</p>
         <p className={`text-sm ${isDarkMode ? 'text-slate-400' : 'text-slate-500'}`}>
-          {formatDistanceToNow(new Date(activity.time), { addSuffix: true, locale })}
+          {activity.time && !isNaN(new Date(activity.time)) 
+            ? formatDistanceToNow(new Date(activity.time), { addSuffix: true, locale })
+            : t('timeNotAvailable')
+          }
         </p>
       </div>
       {getStatusBadge(activity.status)}

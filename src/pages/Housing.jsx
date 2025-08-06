@@ -61,20 +61,40 @@ export default function Housing() {
         return;
       }
 
-      // Find active assignment for this employee
-      const assignments = await Assignment.filter({ 
-        employee_id: currentEmployee.employee_id, 
-        status: 'active' 
-      });
-      const currentAssignment = assignments[0];
+      // Debug: Check what we're working with
+      console.log('Current employee:', currentEmployee);
+      
+      const allAssignments = await Assignment.list();
+      console.log('All assignments:', allAssignments);
+      
+      // Try to find assignment by UUID first, then by employee_id string
+      let employeeAssignments = allAssignments.filter(assignment => 
+        assignment.employee_id === currentEmployee.id
+      );
+      
+      if (employeeAssignments.length === 0) {
+        employeeAssignments = allAssignments.filter(assignment => 
+          assignment.employee_id === currentEmployee.employee_id
+        );
+      }
+      
+      console.log('Employee assignments found:', employeeAssignments);
+      
+      const currentAssignment = employeeAssignments.find(a => a.status === 'active');
+      console.log('Current active assignment:', currentAssignment);
+      
+      const assignmentHistory = employeeAssignments
+        .filter(a => a.status === 'completed')
+        .sort((a, b) => new Date(b.assignment_date) - new Date(a.assignment_date));
 
       let room = null;
       let roommates = [];
 
       if (currentAssignment) {
-        // Get room details
+        // Get room details using UUID
         const rooms = await Room.list();
-        room = rooms.find(r => r.room_number === currentAssignment.room_id);
+        room = rooms.find(r => r.id === currentAssignment.room_id);
+        console.log('Found room:', room);
 
         // Get available rooms for transfer (same gender restriction)
         const availableForTransfer = rooms.filter(r => 
@@ -85,26 +105,23 @@ export default function Housing() {
         );
         setAvailableRooms(availableForTransfer);
 
-        // Get roommates (other assignments to the same room)
-        const roomAssignments = await Assignment.filter({ 
-          room_id: currentAssignment.room_id, 
-          status: 'active' 
-        });
-        
-        const roommateEmployeeIds = roomAssignments
-          .filter(a => a.employee_id !== currentEmployee.employee_id)
-          .map(a => a.employee_id);
-        
-        roommates = employees.filter(emp => 
-          roommateEmployeeIds.includes(emp.employee_id)
+        // Get roommates using room UUID
+        const roomAssignments = allAssignments.filter(assignment => 
+          assignment.room_id === currentAssignment.room_id && 
+          assignment.status === 'active' &&
+          assignment.employee_id !== currentEmployee.id
         );
+        
+        const roommateEmployeeIds = roomAssignments.map(a => a.employee_id);
+        roommates = employees.filter(emp => roommateEmployeeIds.includes(emp.id));
       }
 
       setHousingData({
         employee: currentEmployee,
         assignment: currentAssignment,
         room,
-        roommates
+        roommates,
+        assignmentHistory
       });
     } catch (error) {
       console.error('Error loading housing data:', error);
@@ -123,7 +140,7 @@ export default function Housing() {
       }
 
       const requestData = {
-        employee_id: housingData.employee.employee_id,
+        employee_id: housingData.employee.id,
         current_room: housingData.assignment.room_id,
         preferred_room: transferData.preferred_room || null,
         reason: transferData.reason,
@@ -176,7 +193,7 @@ export default function Housing() {
     );
   }
 
-  const { employee, assignment, room, roommates } = housingData;
+  const { employee, assignment, room, roommates, assignmentHistory } = housingData;
 
   return (
     <div className="p-4 md:p-6 w-full">
@@ -296,12 +313,50 @@ export default function Housing() {
                     </span>
                   </div>
 
+                  {assignment.assignment_date && (
+                    <div className="flex items-center gap-2 text-sm">
+                      <Calendar className={`w-4 h-4 ${isDarkMode ? 'text-green-400' : 'text-green-600'}`} />
+                      <span className={isDarkMode ? 'text-slate-300' : 'text-slate-700'}>
+                        {t('assignedOn')}: {format(new Date(assignment.assignment_date), 'dd MMM yyyy')}
+                      </span>
+                    </div>
+                  )}
+
                   {assignment.move_in_date && (
                     <div className="flex items-center gap-2 text-sm">
                       <Calendar className={`w-4 h-4 ${isDarkMode ? 'text-green-400' : 'text-green-600'}`} />
                       <span className={isDarkMode ? 'text-slate-300' : 'text-slate-700'}>
                         {t('moveInDate')}: {format(new Date(assignment.move_in_date), 'dd MMM yyyy')}
                       </span>
+                    </div>
+                  )}
+
+                  {assignment.assigned_by && (
+                    <div className="flex items-center gap-2 text-sm">
+                      <UserIcon className={`w-4 h-4 ${isDarkMode ? 'text-green-400' : 'text-green-600'}`} />
+                      <span className={isDarkMode ? 'text-slate-300' : 'text-slate-700'}>
+                        {t('assignedBy')}: {assignment.assigned_by}
+                      </span>
+                    </div>
+                  )}
+
+                  {assignment.assignment_type && (
+                    <div className="flex items-center gap-2 text-sm">
+                      <ArrowRightLeft className={`w-4 h-4 ${isDarkMode ? 'text-green-400' : 'text-green-600'}`} />
+                      <span className={isDarkMode ? 'text-slate-300' : 'text-slate-700'}>
+                        {t('assignmentType')}: {t(assignment.assignment_type)}
+                      </span>
+                    </div>
+                  )}
+
+                  {assignment.notes && (
+                    <div className={`p-3 rounded-lg ${isDarkMode ? 'bg-slate-700/50' : 'bg-slate-50'} mt-3`}>
+                      <p className={`text-xs font-semibold ${isDarkMode ? 'text-slate-300' : 'text-slate-600'} mb-1`}>
+                        {t('assignmentNotes')}:
+                      </p>
+                      <p className={`text-sm ${isDarkMode ? 'text-slate-300' : 'text-slate-700'}`}>
+                        {assignment.notes}
+                      </p>
                     </div>
                   )}
                 </CardContent>
@@ -381,6 +436,59 @@ export default function Housing() {
                 </CardContent>
               </Card>
             </motion.div>
+            
+            {/* Assignment History */}
+            {assignmentHistory && assignmentHistory.length > 0 && (
+              <motion.div
+                initial={{ opacity: 0, y: 20 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ delay: 0.4 }}
+                className="mt-6"
+              >
+                <Card className={`${isDarkMode ? 'bg-slate-800/90 border-slate-700' : 'bg-white/90 border-0'} backdrop-blur-sm shadow-xl`}>
+                  <CardHeader>
+                    <CardTitle className={`flex items-center gap-2 ${isDarkMode ? 'text-slate-100' : 'text-slate-900'}`}>
+                      <Clock className="w-5 h-5 text-green-600" />
+                      {t('assignmentHistory')}
+                    </CardTitle>
+                  </CardHeader>
+                  <CardContent>
+                    <div className="space-y-3">
+                      {assignmentHistory.slice(0, 3).map((pastAssignment, index) => (
+                        <div key={pastAssignment.id} className={`p-3 rounded-lg ${isDarkMode ? 'bg-slate-700/50' : 'bg-slate-50'}`}>
+                          <div className="flex justify-between items-start">
+                            <div>
+                              <p className={`font-semibold ${isDarkMode ? 'text-slate-200' : 'text-slate-800'}`}>
+                                {pastAssignment.room_id}
+                              </p>
+                              <p className={`text-sm ${isDarkMode ? 'text-slate-400' : 'text-slate-600'}`}>
+                                {format(new Date(pastAssignment.assignment_date), 'dd MMM yyyy')} - 
+                                {pastAssignment.move_out_date ? format(new Date(pastAssignment.move_out_date), 'dd MMM yyyy') : 'Present'}
+                              </p>
+                              {pastAssignment.assignment_type && (
+                                <p className={`text-xs ${isDarkMode ? 'text-slate-500' : 'text-slate-500'}`}>
+                                  {t(pastAssignment.assignment_type)}
+                                </p>
+                              )}
+                            </div>
+                            <div className="text-right">
+                              <p className={`text-sm font-semibold ${isDarkMode ? 'text-slate-300' : 'text-slate-700'}`}>
+                                {pastAssignment.monthly_deduction} {t('sar')}
+                              </p>
+                            </div>
+                          </div>
+                        </div>
+                      ))}
+                      {assignmentHistory.length > 3 && (
+                        <p className={`text-sm text-center ${isDarkMode ? 'text-slate-400' : 'text-slate-600'}`}>
+                          +{assignmentHistory.length - 3} {t('moreAssignments')}
+                        </p>
+                      )}
+                    </div>
+                  </CardContent>
+                </Card>
+              </motion.div>
+            )}
           </div>
         ) : (
           /* No Assignment */

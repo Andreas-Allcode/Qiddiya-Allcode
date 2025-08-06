@@ -19,7 +19,7 @@ export default function EmployeeForm({ employee, onSubmit, onCancel }) {
   const [formData, setFormData] = useState({
     employee_id: employee?.employee_id || "",
     full_name: employee?.full_name || "",
-    job_grade: employee?.job_grade || "grade_1",
+    job_grade: employee?.job_grade || 1,
     nationality: employee?.nationality || "",
     city: employee?.city || "",
     gender: employee?.gender || "male",
@@ -28,7 +28,7 @@ export default function EmployeeForm({ employee, onSubmit, onCancel }) {
     email: employee?.email || "",
     hire_date: employee?.hire_date || "",
     check_in_date: employee?.check_in_date || "",
-    free_days: employee?.free_days || "", // Changed default to "" for unselected state
+    free_days: employee?.free_days ?? null, // Default to null for empty state
     housing_status: employee?.housing_status || "pending",
     priority_score: employee?.priority_score || 0,
     documents: employee?.documents || []
@@ -89,6 +89,13 @@ export default function EmployeeForm({ employee, onSubmit, onCancel }) {
 
   const handleSubmit = (e) => {
     e.preventDefault();
+    
+    // Validate required fields
+    if (!formData.nationality) {
+      alert(t('nationalityRequired') || 'Nationality is required');
+      return;
+    }
+    
     onSubmit(formData);
   };
 
@@ -176,28 +183,14 @@ export default function EmployeeForm({ employee, onSubmit, onCancel }) {
                   />
                 </div>
 
-                <div className="space-y-2">
-                  <Label htmlFor="job_grade">{t('jobGrade')}</Label>
-                  <Select
-                    value={formData.job_grade}
-                    onValueChange={(value) => handleInputChange("job_grade", value)}
-                  >
-                    <SelectTrigger>
-                      <SelectValue placeholder={t('selectGrade')} />
-                    </SelectTrigger>
-                    <SelectContent>
-                      {Array.from({length: 10}, (_, i) => i + 1).map(grade => (
-                        <SelectItem key={grade} value={`grade_${grade}`}>{t(`grade_${grade}`)}</SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
-                </div>
+
 
                 <div className="space-y-2">
-                  <Label htmlFor="nationality">{t('nationality')}</Label>
+                  <Label htmlFor="nationality">{t('nationality')} *</Label>
                   <Select
                     value={formData.nationality}
                     onValueChange={(value) => handleInputChange("nationality", value)}
+                    required
                   >
                     <SelectTrigger>
                       <SelectValue placeholder={t('selectNationality')} />
@@ -307,13 +300,14 @@ export default function EmployeeForm({ employee, onSubmit, onCancel }) {
                 <div className="space-y-2">
                   <Label htmlFor="free_days">Free Days</Label>
                   <Select
-                    value={formData.free_days.toString()}
-                    onValueChange={(value) => handleInputChange("free_days", parseInt(value))}
+                    value={formData.free_days?.toString() || ""}
+                    onValueChange={(value) => handleInputChange("free_days", value ? parseInt(value) : null)}
                   >
                     <SelectTrigger>
                       <SelectValue placeholder="Select free days" />
                     </SelectTrigger>
                     <SelectContent>
+                      <SelectItem value="0">0 days</SelectItem>
                       {Array.from({length: 30}, (_, i) => i + 1).map(days => (
                         <SelectItem key={days} value={days.toString()}>
                           {days} {days === 1 ? 'day' : 'days'}

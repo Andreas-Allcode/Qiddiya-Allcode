@@ -1,4 +1,5 @@
 import Layout from "./Layout.jsx";
+import { AuthWrapper } from "@/components/AuthWrapper";
 
 import Dashboard from "./Dashboard";
 
@@ -14,9 +15,9 @@ import Deductions from "./Deductions";
 
 import Settings from "./Settings";
 
-import welcome from "./welcome";
+import Welcome from "./welcome";
 
-import dashboard from "./dashboard";
+import Dashboard2 from "./dashboard";
 
 import Meals from "./Meals";
 
@@ -26,7 +27,7 @@ import Announcements from "./Announcements";
 
 import Housing from "./Housing";
 
-import announcements from "./announcements";
+import Announcements2 from "./announcements";
 
 import TransferRequests from "./TransferRequests";
 
@@ -50,9 +51,9 @@ const PAGES = {
     
     Settings: Settings,
     
-    welcome: welcome,
+    Welcome: Welcome,
     
-    dashboard: dashboard,
+    Dashboard2: Dashboard2,
     
     Meals: Meals,
     
@@ -62,7 +63,7 @@ const PAGES = {
     
     Housing: Housing,
     
-    announcements: announcements,
+    Announcements2: Announcements2,
     
     TransferRequests: TransferRequests,
     
@@ -109,9 +110,9 @@ function PagesContent() {
                 
                 <Route path="/Settings" element={<Settings />} />
                 
-                <Route path="/welcome" element={<welcome />} />
+                <Route path="/welcome" element={<Welcome />} />
                 
-                <Route path="/dashboard" element={<dashboard />} />
+                <Route path="/dashboard" element={<Dashboard2 />} />
                 
                 <Route path="/Meals" element={<Meals />} />
                 
@@ -121,7 +122,7 @@ function PagesContent() {
                 
                 <Route path="/Housing" element={<Housing />} />
                 
-                <Route path="/announcements" element={<announcements />} />
+                <Route path="/announcements" element={<Announcements2 />} />
                 
                 <Route path="/TransferRequests" element={<TransferRequests />} />
                 
@@ -135,7 +136,9 @@ function PagesContent() {
 export default function Pages() {
     return (
         <Router>
-            <PagesContent />
+            <AuthWrapper>
+                <PagesContent />
+            </AuthWrapper>
         </Router>
     );
 }
